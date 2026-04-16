@@ -97,10 +97,10 @@
 }
 
 .text {
-  font-size: clamp(1rem, 3vw, 1.4rem);
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.7);
-  letter-spacing: 0.05em;
+  font-size: clamp(0.78rem, 1.5vw, 0.92rem);
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.6);
+  letter-spacing: 0.04em;
   line-height: 1.8;
 }
 
@@ -113,10 +113,10 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  color: #a0a0a0;
-  font-family: var(--font-dot);
-  letter-spacing: 0.15em;
-  font-size: 0.85rem;
+  color: rgba(255,255,255,0.35);
+  letter-spacing: 0.12em;
+  font-size: 0.7rem;
+  text-transform: uppercase;
   animation: float 3s ease-in-out infinite;
 }
 
@@ -175,16 +175,16 @@
 }
 
 .featureItem span {
-  font-family: var(--font-dot);
-  font-size: 2.5rem;
+  font-size: 2rem;
   color: #ff0b22;
   text-shadow: 0 0 20px rgba(255, 11, 34, 0.3);
+  flex-shrink: 0;
 }
 
 .featureItem h3 {
-  font-size: 1.4rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: #ffffff;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }

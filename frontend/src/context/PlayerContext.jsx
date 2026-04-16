@@ -63,6 +63,17 @@ export const PlayerProvider = ({ children }) => {
     setProgress(seconds);
   };
 
+  const closePlayer = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = '';
+    }
+    setIsPlaying(false);
+    setQueue([]);
+    setCurrentIndex(0);
+    setProgress(0);
+  }, []);
+
   const changeVolume = (v) => {
     setVolume(v);
     if (audioRef.current) audioRef.current.volume = v;
@@ -89,6 +100,7 @@ export const PlayerProvider = ({ children }) => {
         setProgress,
         setDuration,
         setIsPlaying,
+        closePlayer,
       }}
     >
       {children}

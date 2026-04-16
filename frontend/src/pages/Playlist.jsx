@@ -131,7 +131,7 @@ export default function PlaylistPage() {
           const fileHandle = await dirHandle.getFileHandle(safeName, { create: true });
           const writable = await fileHandle.createWritable();
 
-          const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+          const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
           const res = await fetch(`${apiBase}/download-file/${track._id}`);
           if (res.ok) {
             await res.body.pipeTo(writable);

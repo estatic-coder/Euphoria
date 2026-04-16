@@ -1,6 +1,6 @@
 import fetch from 'isomorphic-unfetch';
 
-const res = await fetch('http://localhost:5000/api/parse-playlist', {
+const res = await fetch('http://localhost:5001/api/parse-playlist', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ url: 'https://open.spotify.com/playlist/6TVBfAyDMbEWG88uR7h6QA?si=7e4e188f6e0a4709' }),

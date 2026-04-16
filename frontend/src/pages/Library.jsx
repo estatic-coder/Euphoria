@@ -1,22 +1,71 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { MdLibraryMusic, MdPlayCircle } from 'react-icons/md';
+import { MdLibraryMusic, MdKeyboardArrowRight, MdKeyboardArrowLeft } from 'react-icons/md';
 import api from '../api/client';
-import { usePlayer } from '../context/PlayerContext';
-import TrackCard from '../components/TrackCard/TrackCard';
+import DotText from '../components/DotMatrix/DotText';
+import { DOT_PRESETS } from '../components/DotMatrix/dotPresets';
 import styles from './Library.module.css';
+import { useNavigate } from 'react-router-dom';
 
 export default function Library() {
   const [playlists, setPlaylists] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [expandedId, setExpandedId] = useState(null);
-  const { playTrack } = usePlayer();
+  const [animClass, setAnimClass] = useState(''); // 'next' or 'prev'
+  const timeoutRef = useRef(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     api.get('/library').then((res) => {
-      setPlaylists(res.data);
+      let list = res.data || [];
+      // Assign stable unique keys right at the start
+      list = list.map(pl => ({ ...pl, domKey: pl._id }));
+
+      // Ensure we have at least 5 items for the structural 3D carousel effect
+      if (list.length > 0 && list.length < 5) {
+        const padded = [...list];
+        let dupIndex = 0;
+        while (padded.length < 5) {
+          const clone = { ...list[dupIndex % list.length] };
+          clone.domKey = `${clone._id}-dup-${dupIndex}`;
+          padded.push(clone);
+          dupIndex++;
+        }
+        list = padded;
+      }
+      setPlaylists(list);
     }).finally(() => setLoading(false));
   }, []);
+
+  const handleNext = () => {
+    if (animClass) return; // prevent spamming while animating
+    setPlaylists(prev => {
+      if (prev.length <= 1) return prev;
+      return [...prev.slice(1), prev[0]];
+    });
+    setAnimClass(styles.next);
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => setAnimClass(''), 600); // reduced from 1000 for snappier feel
+  };
+
+  const handlePrev = () => {
+    if (animClass) return; // prevent spamming while animating
+    setPlaylists(prev => {
+      if (prev.length <= 1) return prev;
+      return [prev[prev.length - 1], ...prev.slice(0, prev.length - 1)];
+    });
+    setAnimClass(styles.prev);
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => setAnimClass(''), 600);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'ArrowRight') handleNext();
+      if (e.key === 'ArrowLeft') handlePrev();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [animClass, playlists]); // Re-bind when state changes to avoid stale closures if needed, though handleNext use latest state
 
   if (loading) {
     return (
@@ -30,8 +79,8 @@ export default function Library() {
     return (
       <div className={styles.center}>
         <div className={styles.empty}>
-          <MdLibraryMusic size={64} style={{ color: 'var(--text-muted)', marginBottom: 16 }} />
-          <h2>Your library is empty</h2>
+          <MdLibraryMusic size={64} style={{ color: 'var(--text-muted)', margin: '0 auto 16px' }} />
+          <h2 style={{ color: 'var(--text-primary)' }}>Your library is empty</h2>
           <p>Parse a Spotify playlist and download some tracks to get started.</p>
         </div>
       </div>
@@ -40,39 +89,49 @@ export default function Library() {
 
   return (
     <div className={styles.page}>
-      <motion.h1
+      <motion.div
         className={styles.heading}
         initial={{ opacity: 0, y: -16 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        Your <span className="gradient-text">Library</span>
-      </motion.h1>
+        <DotText text="ARCHIVE" {...DOT_PRESETS.heading} />
+      </motion.div>
 
-      <div className={styles.playlistList}>
-        {playlists.map((pl, pIndex) => (
-          <motion.div
-            key={pl._id}
-            className={styles.playlistRow}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: pIndex * 0.05 }}
-            onClick={() => window.location.href = `/playlist/${pl._id}`}
-          >
-            <div className={styles.plCoverContainer}>
-              {pl.coverArt ? (
-                <img src={pl.coverArt} alt={pl.name} className={styles.plCoverImage} />
-              ) : (
-                <div className={styles.plCoverPlaceholder}>
-                  <MdLibraryMusic size={24} color="#555" />
+      <div className={`${styles.carousel} ${animClass}`}>
+        <div className={styles.list}>
+          {playlists.map((pl) => (
+            // Stable keys ensure DOM elements move rather than unmount
+            <div key={pl.domKey} className={styles.item}>
+              <img 
+                src={pl.coverArt || '/placeholder.png'} 
+                alt={pl.name} 
+              />
+              <div className={styles.introduce}>
+                <div className={styles.title}>PLAYLIST COLLECTION</div>
+                <div className={styles.topic}>{pl.name}</div>
+                <div className={styles.des}>
+                  A curated collection of parsed audio data. <br />
+                  Currently hosting {pl.trackCount} {pl.trackCount === 1 ? 'track' : 'tracks'}.
                 </div>
-              )}
+                <button 
+                  className={styles.seeMore}
+                  onClick={() => navigate(`/playlist/${pl._id}`)}
+                >
+                  ENTER COLLECTION &#8599;
+                </button>
+              </div>
             </div>
-            <div className={styles.plDetails}>
-              <h3 className={styles.plTitle}>{pl.name}</h3>
-              <p className={styles.plSubtitle}>Playlist • {pl.trackCount} songs</p>
-            </div>
-          </motion.div>
-        ))}
+          ))}
+        </div>
+
+        <div className={styles.arrows}>
+          <button className={styles.arrowBtn} onClick={handlePrev} title="Previous">
+            <MdKeyboardArrowLeft />
+          </button>
+          <button className={styles.arrowBtn} onClick={handleNext} title="Next">
+            <MdKeyboardArrowRight />
+          </button>
+        </div>
       </div>
     </div>
   );

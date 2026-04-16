@@ -1,11 +1,7 @@
-import fetch from 'isomorphic-unfetch';
 import Playlist from '../models/Playlist.model.js';
 import Track from '../models/Track.model.js';
-import {
-  fetchSpotifyPlaylist,
-  extractPlaylistId,
-  fetchSpotifyPlaylistTrackCount,
-} from '../services/spotify.service.js';
+import { extractPlaylistId, fetchSpotifyPlaylistTrackCount } from '../services/spotify.service.js';
+import { fetchPlaylistViaEmbed } from '../services/spotifyEmbed.service.js';
 
 /**
  * POST /api/parse-playlist
@@ -51,17 +47,18 @@ export const parsePlaylist = async (req, res) => {
       playlist = null;
     }
 
-    // Fetch from Spotify
-    const data = await fetchSpotifyPlaylist(spotifyId);
+    // Fetch from Spotify via the embed-based service (no API key required)
+    // Returns: { playlistName, coverArt, owner, tracks: [...] }
+    const data = await fetchPlaylistViaEmbed(spotifyId);
 
-    // Save playlist
+    // Save playlist — adapt field names from embed service response
     playlist = new Playlist({
-      spotifyId: data.spotifyId,
-      name: data.name,
-      description: data.description,
-      owner: data.owner,
-      coverArt: data.coverArt,
-      totalTracks: data.totalTracks,
+      spotifyId,
+      name: data.playlistName,
+      description: '',
+      owner: data.owner || 'Spotify User',
+      coverArt: data.coverArt || '',
+      totalTracks: data.tracks.length,
     });
     await playlist.save();
 
@@ -71,8 +68,8 @@ export const parsePlaylist = async (req, res) => {
       spotifyId: t.spotifyId,
       title: t.title,
       artist: t.artist,
-      album: t.album,
-      albumArt: t.albumArt,
+      album: t.album || '',
+      albumArt: t.albumArt || '',
       durationMs: t.durationMs,
     }));
 

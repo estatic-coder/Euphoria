@@ -16,7 +16,8 @@ const __dirname = path.dirname(__filename);
 const app = express();
 
 // Middleware
-const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
+const devOrigins = ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'];
+const allowedOrigin = process.env.FRONTEND_URL || devOrigins;
 app.use(cors({ origin: allowedOrigin, credentials: true }));
 app.use(express.json());
 
@@ -32,7 +33,7 @@ app.use('/api/auth', authRoutes);
 app.get('/health', (req, res) => res.json({ status: 'ok', app: 'Euphoria' }));
 
 // Start server first (so Render detects the port), then connect to DB
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`\n🎵 Euphoria backend running on port ${PORT}`);
   connectDB().catch((err) => console.error('MongoDB connection error:', err.message));

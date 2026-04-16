@@ -1,6 +1,6 @@
 import fetch from 'isomorphic-unfetch';
 
-const REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || 'http://localhost:5000/api/auth/spotify/callback';
+const REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || 'http://localhost:5001/api/auth/spotify/callback';
 const SCOPES = 'playlist-read-private playlist-read-collaborative';
 
 // In-memory token store (good enough for a single-user local app)

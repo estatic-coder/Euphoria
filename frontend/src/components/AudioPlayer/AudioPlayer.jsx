@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   MdPlayArrow, MdPause, MdSkipNext, MdSkipPrevious,
   MdVolumeUp, MdVolumeOff, MdKeyboardArrowDown,
-  MdShuffle, MdRepeat, MdVolumeDown, MdNotes
+  MdShuffle, MdRepeat, MdVolumeDown, MdNotes, MdClose
 } from 'react-icons/md';
 import { usePlayer } from '../../context/PlayerContext';
 import LyricsView from './LyricsView';
@@ -23,13 +23,13 @@ export default function AudioPlayer() {
   const {
     currentTrack, isPlaying, progress, duration, volume,
     audioRef, togglePlay, next, prev, seek, changeVolume,
-    setProgress, setDuration, setIsPlaying,
+    setProgress, setDuration, setIsPlaying, closePlayer,
   } = usePlayer();
 
   // Rebuild audio src when track changes
   useEffect(() => {
     if (!audioRef.current || !currentTrack) return;
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
     audioRef.current.src = `${apiBase}/stream/${currentTrack._id}`;
     audioRef.current.volume = volume;
     audioRef.current.play().catch(() => {});
@@ -93,16 +93,25 @@ export default function AudioPlayer() {
                 <button 
                   className={styles.playPillMini} 
                   onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-                  style={{ background: 'transparent', border: 'none', color: '#fff' }}
+                  style={{ background: 'transparent', border: 'none', color: '#fff', padding: 0 }}
                 >
                   {isPlaying ? <DotIconPause size={28} /> : <DotIconPlay size={28} />}
                 </button>
                 <button 
                   className={styles.iconBtn} 
                   onClick={(e) => { e.stopPropagation(); next(); }} 
-                  style={{ width: '40px', height: '40px' }}
+                  style={{ width: '40px', height: '40px', padding: 0 }}
                 >
                   <DotIconNext size={28} />
+                </button>
+                <div style={{ width: '1px', height: '24px', background: '#333', margin: '0 8px' }} />
+                <button 
+                  className={styles.iconBtn} 
+                  onClick={(e) => { e.stopPropagation(); closePlayer(); }} 
+                  style={{ width: '40px', height: '40px', padding: 0 }}
+                  title="Close Player"
+                >
+                  <MdClose size={24} color="#888" />
                 </button>
               </div>
             </>
