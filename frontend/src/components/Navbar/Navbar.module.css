@@ -62,7 +62,7 @@
   border: none;
   background: transparent;
   color: #fff;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 400;
   letter-spacing: 0.06em;
   outline: none;
@@ -100,7 +100,7 @@
   padding: 10px 20px;
   color: var(--text-muted);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.88rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   transition: color 0.2s, background 0.2s;

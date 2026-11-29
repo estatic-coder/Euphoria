@@ -1,26 +1,68 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MdAutoAwesome, MdOfflineBolt, MdDevices, MdHighQuality } from 'react-icons/md';
+import { MdOfflineBolt, MdDevices, MdHighQuality } from 'react-icons/md';
 import { SiSpotify } from 'react-icons/si';
 import api from '../api/client';
 import DotText from '../components/DotMatrix/DotText';
 import DOT_PRESETS from '../components/DotMatrix/dotPresets';
+import OrbitTiles from '../components/OrbitTiles/OrbitTiles';
 import styles from './Home.module.css';
+
+const LOADING_STEPS = [
+  'CONNECTING TO SPOTIFY EMBED',
+  'EXTRACTING TRACK METADATA',
+  'BUILDING TILE MATRIX',
+];
 
 export default function Home() {
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState('');
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const pageRef = useRef(null);
+  const rafRef = useRef(null);
+  const pointerRef = useRef({ nx: 0, ny: 0 });
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading) {
+      setElapsedSec(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
 
   const handleMouseMove = (e) => {
     const x = e.clientX;
     const y = e.clientY;
-    const px = (x / window.innerWidth - 0.5) * 100; // -50 to 50
-    const py = (y / window.innerHeight - 0.5) * 100;
-    setMousePos({ x, y, px, py });
+    const nx = x / window.innerWidth - 0.5;
+    const ny = y / window.innerHeight - 0.5;
+    pointerRef.current = { nx, ny };
+
+    const px = nx * 100;
+    const py = ny * 100;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      if (!pageRef.current) return;
+      pageRef.current.style.setProperty('--mouse-x', `${x}px`);
+      pageRef.current.style.setProperty('--mouse-y', `${y}px`);
+      pageRef.current.style.setProperty('--px', String(px));
+      pageRef.current.style.setProperty('--py', String(py));
+    });
+  };
+
+  const handleMouseLeave = () => {
+    pointerRef.current = { nx: 0, ny: 0 };
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    if (!pageRef.current) return;
+    pageRef.current.style.setProperty('--mouse-x', '50%');
+    pageRef.current.style.setProperty('--mouse-y', '50%');
+    pageRef.current.style.setProperty('--px', '0');
+    pageRef.current.style.setProperty('--py', '0');
   };
 
   const handleSubmit = async (e) => {
@@ -38,19 +80,19 @@ export default function Home() {
     }
   };
 
+  const activeStage = elapsedSec < 2 ? 0 : elapsedSec < 5 ? 1 : 2;
+  const formattedTime = `00:${String(elapsedSec).padStart(2, '0')}S`;
+
   return (
-    <div 
-      className={styles.page} 
+    <div
+      ref={pageRef}
+      className={styles.page}
       onMouseMove={handleMouseMove}
-      style={{ 
-        '--mouse-x': `${mousePos.x}px`, 
-        '--mouse-y': `${mousePos.y}px`,
-        '--px': mousePos.px,
-        '--py': mousePos.py
-      }}
+      onMouseLeave={handleMouseLeave}
     >
       <div className={styles.background} />
       <div className={styles.interactiveGlow} />
+      <OrbitTiles pointerRef={pointerRef} dimmed={loading} />
 
       <AnimatePresence mode="wait">
         {!loading ? (
@@ -59,8 +101,8 @@ export default function Home() {
             className={styles.hero}
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 1.05, filter: "blur(10px)" }}
-            transition={{ duration: 0.6, type: "spring", bounce: 0.3 }}
+            exit={{ opacity: 0, scale: 1.04, filter: 'blur(10px)' }}
+            transition={{ duration: 0.5, type: 'spring', bounce: 0.25 }}
           >
             <h1 className={styles.headline} aria-label="Redefining Local Music Streaming.">
               <DotText
@@ -152,84 +194,100 @@ export default function Home() {
         ) : (
           <motion.div
             key="loadingState"
-            className={styles.hero}
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.2 }}
-            transition={{ duration: 0.5 }}
-            style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              minHeight: '400px',
-              border: '1px solid rgba(255,255,255,0.08)',
-              background: '#000000',
-              gap: '32px'
-            }}
+            className={styles.loadingCard}
+            initial={{ opacity: 0, scale: 0.94, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 1.04 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           >
-            {/* Dotted Progression Bar */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center' }}>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                {Array.from({ length: 24 }).map((_, i) => (
-                  <div key={i} style={{ position: 'relative' }}>
-                    {/* Dim dot (track) */}
-                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'rgba(255, 255, 255, 0.15)' }} />
-                    {/* Active dot (animated) */}
-                    <motion.div
-                      animate={{ opacity: [0, 1, 0] }}
-                      transition={{ 
-                        duration: 1.5, 
-                        repeat: Infinity, 
-                        delay: i * 0.05,
-                        ease: "linear"
-                      }}
-                      style={{ position: 'absolute', top: 0, left: 0, width: '6px', height: '6px', borderRadius: '50%', background: '#ffffff' }}
-                    />
-                  </div>
+            {/* Top telemetry bar */}
+            <div className={styles.loadingHeader}>
+              <div className={styles.loadingBadge}>
+                <span className="pulse-dot" />
+                <span>SPOTIFY EXTRACTOR // LIVE</span>
+              </div>
+              <span className={styles.loadingTimer}>{formattedTime}</span>
+            </div>
+
+            {/* Spinning minimalist vinyl + matrix equalizer */}
+            <div className={styles.loadingVisual}>
+              <motion.div
+                className={styles.vinylSpinner}
+                animate={{ rotate: 360 }}
+                transition={{ repeat: Infinity, duration: 2.8, ease: 'linear' }}
+              >
+                <div className={styles.vinylGroove} />
+                <div className={styles.vinylLabel}>
+                  <div className={styles.vinylSpindle} />
+                </div>
+              </motion.div>
+
+              <div className={styles.equalizerBars} aria-hidden="true">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <motion.span
+                    key={i}
+                    className={styles.eqBar}
+                    animate={{
+                      scaleY: [0.25, 0.95, 0.4, 1, 0.3],
+                      opacity: [0.35, 1, 0.5, 1, 0.35],
+                    }}
+                    transition={{
+                      repeat: Infinity,
+                      duration: 1.1 + (i % 4) * 0.22,
+                      delay: i * 0.08,
+                      ease: 'easeInOut',
+                    }}
+                  />
                 ))}
               </div>
             </div>
-            
-            {/* Glitching text */}
-            <div style={{ position: 'relative', overflow: 'hidden' }}>
-              <motion.h2
-                animate={{ opacity: [1, 0.3, 1, 0.7, 1] }}
-                transition={{ repeat: Infinity, duration: 2, ease: "steps(5)" }}
-                style={{ 
-                  fontSize: '1.4rem',
-                  letterSpacing: '0.2em', 
-                  textTransform: 'uppercase',
-                  fontWeight: 700,
-                  fontFamily: 'var(--font-dot)',
-                  color: '#ffffff'
-                }}
-              >
-                FETCHING SONGS
-              </motion.h2>
-              <motion.div
-                animate={{ x: [-200, 200] }}
-                transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }}
-                style={{
-                  position: 'absolute',
-                  top: 0, left: 0, right: 0, bottom: 0,
-                  background: 'linear-gradient(90deg, transparent, rgba(255,11,34,0.15), transparent)',
-                  width: '60px',
-                  pointerEvents: 'none',
-                }}
-              />
+
+            {/* Dot-Matrix headline */}
+            <div className={styles.loadingHeadlineWrap}>
+              <DotText text="FETCHING SONGS" {...DOT_PRESETS.heading} animated={false} pulse />
+              <p className={styles.loadingSub}>
+                Parsing playlist tracks &amp; indexing artwork
+              </p>
             </div>
 
-            {/* Counter dots */}
-            <div style={{ display: 'flex', gap: '8px' }}>
-              {[0, 1, 2].map(i => (
-                <motion.div
-                  key={i}
-                  animate={{ opacity: [0.2, 1, 0.2] }}
-                  transition={{ repeat: Infinity, duration: 1.2, delay: i * 0.3 }}
-                  style={{ width: 6, height: 6, background: '#ffffff' }}
-                />
-              ))}
+            {/* 32-dot precision traveling rail */}
+            <div className={styles.loadingDotsRail} aria-hidden="true">
+              {Array.from({ length: 32 }).map((_, i) => {
+                const isRedHead = i % 8 === 0;
+                return (
+                  <motion.span
+                    key={i}
+                    className={`${styles.railDot} ${isRedHead ? styles.railDotAccent : ''}`}
+                    animate={{ opacity: [0.15, 1, 0.15] }}
+                    transition={{
+                      duration: 1.4,
+                      repeat: Infinity,
+                      delay: i * 0.04,
+                      ease: 'linear',
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Step-by-step telemetry checklist */}
+            <div className={styles.loadingSteps}>
+              {LOADING_STEPS.map((label, idx) => {
+                const isDone = idx < activeStage;
+                const isCurrent = idx === activeStage;
+                return (
+                  <div
+                    key={label}
+                    className={`${styles.loadingStepRow} ${isCurrent ? styles.loadingStepActive : ''} ${isDone ? styles.loadingStepDone : ''}`}
+                  >
+                    <span className={styles.stepIndex}>0{idx + 1}</span>
+                    <span className={styles.stepText}>{label}</span>
+                    <span className={styles.stepTag}>
+                      {isDone ? '[OK]' : isCurrent ? '[ACTIVE]' : '[WAIT]'}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </motion.div>
         )}

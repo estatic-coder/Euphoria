@@ -6,6 +6,7 @@ import {
   MdShuffle, MdRepeat, MdVolumeDown, MdNotes, MdClose
 } from 'react-icons/md';
 import { usePlayer } from '../../context/PlayerContext';
+import { API_BASE } from '../../api/config';
 import LyricsView from './LyricsView';
 import { DotIconPlay, DotIconPause, DotIconPrevious, DotIconNext } from './DotIcons';
 import styles from './AudioPlayer.module.css';
@@ -29,8 +30,7 @@ export default function AudioPlayer() {
   // Rebuild audio src when track changes
   useEffect(() => {
     if (!audioRef.current || !currentTrack) return;
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
-    audioRef.current.src = `${apiBase}/stream/${currentTrack._id}`;
+    audioRef.current.src = `${API_BASE}/stream/${currentTrack._id}`;
     audioRef.current.volume = volume;
     audioRef.current.play().catch(() => {});
     setIsPlaying(true);
@@ -55,6 +55,7 @@ export default function AudioPlayer() {
           onClick={() => !isExpanded && setIsExpanded(true)}
           initial={{ y: 100, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
+          whileHover={!isExpanded ? { scale: 1.01 } : undefined}
           exit={{ y: 100, opacity: 0 }}
           transition={{ type: 'spring', bounce: 0.25, duration: 0.6 }}
         >

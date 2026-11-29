@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import {
   parsePlaylist,
   getTracks,
+  getLandingAlbumArt,
 } from '../controllers/playlist.controller.js';
 import Playlist from '../models/Playlist.model.js';
 import Track from '../models/Track.model.js';
@@ -11,6 +12,7 @@ const router = express.Router();
 
 router.post('/parse-playlist', parsePlaylist);
 router.get('/tracks/:playlistId', getTracks);
+router.get('/album-art', getLandingAlbumArt);
 
 // Emergency route to clear cached playlists that have the 100 track limit
 router.get('/clear', async (req, res) => {

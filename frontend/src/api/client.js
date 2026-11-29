@@ -1,7 +1,8 @@
 import axios from 'axios';
+import { API_BASE } from './config';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api',
+  baseURL: API_BASE,
   // Large playlist parsing can take several minutes.
   // Keep this unlimited so the UI waits for completion.
   timeout: 0,

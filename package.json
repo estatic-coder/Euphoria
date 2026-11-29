@@ -1,0 +1,18 @@
+{
+  "name": "euphoria-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Euphoria Desktop App (Electron + Express + React)",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "npm --prefix frontend run build",
+    "start": "node electron/launcher.cjs",
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "install:pc": "bash scripts/install.sh",
+    "uninstall:pc": "bash scripts/uninstall.sh",
+    "install:win": "powershell -ExecutionPolicy Bypass -File scripts/install.ps1",
+    "uninstall:win": "powershell -ExecutionPolicy Bypass -File scripts/uninstall.ps1",
+    "install:desktop": "bash scripts/install-desktop.sh",
+    "package:arch": "bash scripts/build-arch-pkg.sh"
+  }
+}

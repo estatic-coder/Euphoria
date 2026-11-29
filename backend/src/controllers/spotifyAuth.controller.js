@@ -6,14 +6,16 @@ export const spotifyLogin = (req, res) => {
 
 export const spotifyCallback = async (req, res) => {
   const { code, error } = req.query;
+  const frontendBase =
+    process.env.FRONTEND_URL || (process.env.SERVE_FRONTEND === 'true' ? '' : 'http://localhost:5173');
   if (error) {
-    return res.redirect(`http://localhost:5173/?spotifyError=${encodeURIComponent(error)}`);
+    return res.redirect(`${frontendBase}/?spotifyError=${encodeURIComponent(error)}`);
   }
   try {
     await exchangeCode(code);
-    res.redirect('http://localhost:5173/?spotifyConnected=1');
+    res.redirect(`${frontendBase}/?spotifyConnected=1`);
   } catch (err) {
-    res.redirect(`http://localhost:5173/?spotifyError=${encodeURIComponent(err.message)}`);
+    res.redirect(`${frontendBase}/?spotifyError=${encodeURIComponent(err.message)}`);
   }
 };
 

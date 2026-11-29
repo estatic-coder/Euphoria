@@ -15,9 +15,9 @@ export const findBestYouTubeMatch = async (title, artist, durationMs) => {
   if (!items.length) return null;
 
   const scored = items.map((video) => {
-    const vidTitle = video.title.toLowerCase();
-    const vidChannel = video.author.name.toLowerCase();
-    const vidDurationMs = video.duration.seconds * 1000;
+    const vidTitle = (video.title || '').toLowerCase();
+    const vidChannel = (video.author?.name || '').toLowerCase();
+    const vidDurationMs = (video.duration?.seconds || 0) * 1000;
 
     let score = 0;
 

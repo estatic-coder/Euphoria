@@ -24,6 +24,30 @@ const PROXIES = [
 ];
 
 /**
+ * Resolve shortened Spotify links (spotify.link / spoti.fi) and extract playlist ID.
+ */
+export const resolveAndExtractPlaylistId = async (rawUrl) => {
+  let targetUrl = (rawUrl || '').trim();
+  if (/^https?:\/\/(spotify\.link|spoti\.fi)\//i.test(targetUrl)) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(targetUrl, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal,
+        headers: { 'User-Agent': EMBED_HEADERS['User-Agent'] },
+      });
+      clearTimeout(timer);
+      if (res.url) targetUrl = res.url;
+    } catch {
+      // fall through to extractPlaylistId error if unresolved
+    }
+  }
+  return extractPlaylistId(targetUrl);
+};
+
+/**
  * Extract playlist ID from a Spotify URL.
  */
 export const extractPlaylistId = (url) => {
@@ -104,18 +128,36 @@ export const getSpotifyEmbedToken = async (playlistId) => {
 };
 
 /**
- * Get playlist track count.
+ * Get playlist track count directly without slow third-party CORS proxies.
+ * Returns null if Spotify blocks/rate-limits so cached playlists stay usable.
  */
 export const fetchSpotifyPlaylistTrackCount = async (playlistId) => {
   try {
-    const token = await getSpotifyEmbedToken(playlistId);
-    const res = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}?fields=tracks.total`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const embedRes = await fetch(`https://open.spotify.com/embed/playlist/${playlistId}`, {
+      headers: { 'User-Agent': EMBED_HEADERS['User-Agent'] },
+      signal: controller.signal,
     });
+    clearTimeout(timer);
+    if (!embedRes.ok) return null;
+
+    const html = await embedRes.text();
+    const tokenMatch = html.match(/"accessToken"\s*:\s*"([^"]{50,})"/);
+    if (!tokenMatch) return null;
+
+    const apiController = new AbortController();
+    const apiTimer = setTimeout(() => apiController.abort(), 4000);
+    const res = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}?fields=tracks.total`, {
+      headers: { Authorization: `Bearer ${tokenMatch[1]}`, Accept: 'application/json' },
+      signal: apiController.signal,
+    });
+    clearTimeout(apiTimer);
+    if (!res.ok) return null;
     const data = await res.json();
-    return data?.tracks?.total ?? 0;
-  } catch (e) {
-    return 0;
+    return typeof data?.tracks?.total === 'number' ? data.tracks.total : null;
+  } catch {
+    return null;
   }
 };
 

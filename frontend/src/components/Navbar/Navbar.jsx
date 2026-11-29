@@ -1,6 +1,6 @@
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { MdLibraryMusic, MdHome, MdInfoOutline, MdSearch } from 'react-icons/md';
+import { MdLibraryMusic, MdHome, MdFolderOpen, MdSearch } from 'react-icons/md';
 import DotText from '../DotMatrix/DotText';
 import DOT_PRESETS from '../DotMatrix/dotPresets';
 import { usePlayer } from '../../context/PlayerContext';
@@ -139,6 +139,17 @@ export default function Navbar() {
             )}
           </Link>
         ))}
+        {typeof window !== 'undefined' && window.euphoriaDesktop?.openMusicFolder && (
+          <button
+            type="button"
+            className={styles.link}
+            onClick={() => window.euphoriaDesktop.openMusicFolder()}
+            title="Open downloaded music folder"
+          >
+            <MdFolderOpen size={18} />
+            <span>Music</span>
+          </button>
+        )}
       </div>
     </nav>
   );

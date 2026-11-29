@@ -3,6 +3,7 @@ import { useParams, useLocation, useNavigate, useSearchParams } from 'react-rout
 import { motion, LayoutGroup } from 'framer-motion';
 import { MdDownload, MdArrowBack, MdRefresh, MdDelete } from 'react-icons/md';
 import api from '../api/client';
+import { API_BASE } from '../api/config';
 import TrackCard from '../components/TrackCard/TrackCard';
 import styles from './Playlist.module.css';
 
@@ -78,18 +79,13 @@ export default function PlaylistPage() {
     );
     if (!confirmed) return;
     try {
-      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
-      const res = await fetch(`${apiBase}/playlists/${playlistId}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
-      console.log('[DELETE]', res.status, data);
-      if (res.ok) {
-        navigate('/library');
-      } else {
-        alert(`Delete failed (${res.status}): ${data.error || 'Unknown error'}`);
-      }
+      const res = await api.delete(`/playlists/${playlistId}`);
+      console.log('[DELETE]', res.status, res.data);
+      navigate('/library');
     } catch (e) {
       console.error('Failed to delete playlist', e);
-      alert('Network error: ' + e.message);
+      const errMsg = e.response?.data?.error || e.message;
+      alert(`Delete failed: ${errMsg}`);
     }
   };
 
@@ -116,12 +112,52 @@ export default function PlaylistPage() {
   // ─── Export to Folder ────────────────────────────────────────
   const exportToFolder = async () => {
     try {
+      const readyTracks = tracks.filter((t) => t.status === 'done');
+      if (!readyTracks.length) return;
+
+      // Native Electron desktop export path
+      if (window.euphoriaDesktop?.selectDirectory && window.euphoriaDesktop?.saveTrackToFolder) {
+        const targetDir = await window.euphoriaDesktop.selectDirectory();
+        if (!targetDir) return;
+
+        setExporting(true);
+        setExportProgress(0);
+
+        let count = 0;
+        for (const track of readyTracks) {
+          const safeName = (track.fileName || `${track.title} - ${track.artist}.mp3`)
+            .replace(/[\\/:*?"<>|]/g, '');
+          try {
+            await window.euphoriaDesktop.saveTrackToFolder({
+              targetDir,
+              fileName: safeName,
+              downloadUrl: `${API_BASE}/download-file/${track._id}`,
+            });
+          } catch (e) {
+            console.error('Failed to save', track.title, e);
+          }
+          count++;
+          setExportProgress(Math.round((count / readyTracks.length) * 100));
+        }
+
+        await api.delete(`/export/${playlistId}/cache`);
+        await fetchTracks();
+        setExporting(false);
+        setExportProgress(0);
+        alert(`Export complete! ${count} track${count !== 1 ? 's' : ''} saved to ${targetDir}.`);
+        return;
+      }
+
+      if (typeof window.showDirectoryPicker !== 'function') {
+        window.open(`${API_BASE}/export/${playlistId}`, '_blank');
+        return;
+      }
+
       const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
 
       setExporting(true);
       setExportProgress(0);
 
-      const readyTracks = tracks.filter((t) => t.status === 'done');
       let count = 0;
 
       for (const track of readyTracks) {
@@ -131,8 +167,7 @@ export default function PlaylistPage() {
           const fileHandle = await dirHandle.getFileHandle(safeName, { create: true });
           const writable = await fileHandle.createWritable();
 
-          const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
-          const res = await fetch(`${apiBase}/download-file/${track._id}`);
+          const res = await fetch(`${API_BASE}/download-file/${track._id}`);
           if (res.ok) {
             await res.body.pipeTo(writable);
           } else {
@@ -148,7 +183,7 @@ export default function PlaylistPage() {
 
       // Clear backend cache after export
       await api.delete(`/export/${playlistId}/cache`);
-      const refreshed = await fetchTracks();
+      await fetchTracks();
       setExporting(false);
       setExportProgress(0);
       alert(`Export complete! ${count} track${count !== 1 ? 's' : ''} saved to your folder.`);
@@ -185,9 +220,9 @@ export default function PlaylistPage() {
         <button
           className="btn-ghost"
           onClick={() => navigate('/')}
-          style={{ fontSize: '0.65rem', padding: '4px 10px', letterSpacing: '0.1em' }}
+          style={{ fontSize: '0.8rem', padding: '6px 14px', letterSpacing: '0.1em' }}
         >
-          <MdArrowBack size={12} /> Back
+          <MdArrowBack size={14} /> Back
         </button>
 
         <div className={styles.playlistInfo}>
@@ -209,7 +244,7 @@ export default function PlaylistPage() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
           {/* Refresh button */}
           <button
             className="btn-ghost"
@@ -276,11 +311,13 @@ export default function PlaylistPage() {
           exit={{ opacity: 0 }}
           style={{
             padding: '20px 32px',
+            margin: '0 auto 24px',
+            maxWidth: '720px',
             borderBottom: '1px solid rgba(255,255,255,0.06)',
           }}
         >
           {/* Dot track */}
-          <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '12px' }}>
+          <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '12px' }}>
             {Array.from({ length: 40 }).map((_, i) => {
               const pct = doneCount / tracks.length;
               const filled = i / 40 < pct;
@@ -311,13 +348,13 @@ export default function PlaylistPage() {
           </div>
 
           {/* Status text row */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
             <motion.span
               animate={{ opacity: [1, 0.4, 1] }}
               transition={{ repeat: Infinity, duration: 1.6, ease: 'steps(3)' }}
               style={{
                 fontFamily: 'var(--font-dot)',
-                fontSize: '0.75rem',
+                fontSize: '0.92rem',
                 letterSpacing: '0.15em',
                 textTransform: 'uppercase',
                 color: '#ffffff',
@@ -329,7 +366,7 @@ export default function PlaylistPage() {
 
             <span style={{
               fontFamily: 'var(--font-dot)',
-              fontSize: '0.75rem',
+              fontSize: '0.9rem',
               letterSpacing: '0.1em',
               color: 'rgba(255,255,255,0.4)',
             }}>
@@ -338,7 +375,7 @@ export default function PlaylistPage() {
 
             <span style={{
               fontFamily: 'var(--font-dot)',
-              fontSize: '0.75rem',
+              fontSize: '0.9rem',
               letterSpacing: '0.1em',
               color: 'rgba(255,255,255,0.4)',
             }}>
@@ -346,7 +383,7 @@ export default function PlaylistPage() {
             </span>
 
             {/* Pulsing squares */}
-            <div style={{ display: 'flex', gap: '5px', marginLeft: 'auto' }}>
+            <div style={{ display: 'flex', gap: '5px' }}>
               {[0, 1, 2].map(i => (
                 <motion.div
                   key={i}

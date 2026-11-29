@@ -17,8 +17,8 @@ export const downloadAudio = async (youtubeUrl, playlistName, trackTitle) => {
     ? path.resolve(process.env.DOWNLOADS_DIR)
     : path.join(os.homedir(), 'Music', 'Euphoria');
 
-  const playlistSlug = sanitize(playlistName);
-  const trackSlug = sanitize(trackTitle);
+  const playlistSlug = sanitize(playlistName) || 'playlist';
+  const trackSlug = sanitize(trackTitle) || `track-${Date.now()}`;
   const outDir = path.join(downloadsRoot, playlistSlug);
 
   if (!fs.existsSync(outDir)) {
@@ -28,14 +28,19 @@ export const downloadAudio = async (youtubeUrl, playlistName, trackTitle) => {
   const outputTemplate = path.join(outDir, `${trackSlug}.%(ext)s`);
   const finalPath = path.join(outDir, `${trackSlug}.mp3`);
 
+  const resolvedFfmpeg =
+    process.env.FFMPEG_PATH ||
+    (ffmpegPath && fs.existsSync(ffmpegPath) ? ffmpegPath : 'ffmpeg');
+
   // Use the bundled yt-dlp binary via yt-dlp-exec
   await ytDlpExec(youtubeUrl, {
     extractAudio: true,
     audioFormat: 'mp3',
     audioQuality: 0,
-    ffmpegLocation: ffmpegPath, // bundled FFmpeg from ffmpeg-static
+    ffmpegLocation: resolvedFfmpeg,
     output: outputTemplate,
     noPlaylist: true,
+    forceIpv4: true,
     quiet: true,
     noWarnings: true,
   });

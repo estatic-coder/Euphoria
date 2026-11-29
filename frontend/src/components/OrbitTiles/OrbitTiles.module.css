@@ -1,0 +1,103 @@
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  perspective: 1200px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
+  overflow: hidden;
+  transition: opacity 0.6s ease, filter 0.6s ease;
+}
+
+.stageDimmed {
+  opacity: 0.35;
+  filter: blur(3px) saturate(0.6);
+}
+
+.tile {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 152px;
+  height: 152px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #080808;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tileNear {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.92), 0 0 24px rgba(255, 11, 34, 0.12);
+}
+
+.cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: grayscale(18%) contrast(1.06);
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.82) 0%,
+    rgba(0, 0, 0, 0.15) 45%,
+    rgba(0, 0, 0, 0.05) 100%
+  );
+  pointer-events: none;
+}
+
+.meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metaTitle {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fallbackTile {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at center, #141414 0%, #050505 70%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fallbackDot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ff0b22;
+  box-shadow: 0 0 18px rgba(255, 11, 34, 0.45);
+}
+
+@media (max-width: 720px) {
+  .tile {
+    width: 112px;
+    height: 112px;
+  }
+}

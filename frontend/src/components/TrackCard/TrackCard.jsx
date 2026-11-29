@@ -5,8 +5,6 @@ import { usePlayer } from '../../context/PlayerContext';
 import api from '../../api/client';
 import styles from './TrackCard.module.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
-
 const STATUS_LABELS = {
   pending: 'Wait',
   searching: 'Sync',
@@ -24,16 +22,21 @@ export default function TrackCard({ track, index, allTracks, onDownload, isExpan
   const { playTrack, addToQueue, currentTrack, isPlaying } = usePlayer();
   const [status, setStatus] = useState(track.status);
   const [anchor, setAnchor] = useState('center');
+  const [vAnchor, setVAnchor] = useState('center');
   const wrapperRef = useRef(null);
 
   useEffect(() => {
     if (isExpanded && wrapperRef.current) {
       const rect = wrapperRef.current.getBoundingClientRect();
-      const hw = window.innerWidth / 2;
       // 600px is expanded width. Required safe space is ~320px from center.
-      if (rect.left + (rect.width/2) < 320) setAnchor('left');
-      else if (window.innerWidth - (rect.right - rect.width/2) < 320) setAnchor('right');
+      if (rect.left + (rect.width / 2) < 320) setAnchor('left');
+      else if (window.innerWidth - (rect.right - rect.width / 2) < 320) setAnchor('right');
       else setAnchor('center');
+
+      // 300px is expanded height; avoid clipping under fixed navbar (64px) or bottom edge
+      if (rect.top + (rect.height / 2) < 230) setVAnchor('top');
+      else if (window.innerHeight - (rect.bottom - rect.height / 2) < 180) setVAnchor('bottom');
+      else setVAnchor('center');
     }
   }, [isExpanded]);
 
@@ -58,7 +61,6 @@ export default function TrackCard({ track, index, allTracks, onDownload, isExpan
 
   const handleTileClick = (e) => {
     if (e) e.stopPropagation();
-    if (status !== 'done') return; // Cannot interact if not downloaded
     if (onToggleExpand) onToggleExpand(isExpanded ? null : track._id);
   };
 
@@ -91,18 +93,24 @@ export default function TrackCard({ track, index, allTracks, onDownload, isExpan
 
   const tileColor = METRO_COLORS[index % METRO_COLORS.length];
 
-  const anchorClass = 
+  const anchorClass = [
     anchor === 'left' ? styles.expandedAnchorLeft :
-    anchor === 'right' ? styles.expandedAnchorRight : 
-    styles.expandedAnchorCenter;
+    anchor === 'right' ? styles.expandedAnchorRight :
+    styles.expandedAnchorCenter,
+    vAnchor === 'top' ? styles.expandedVerticalTop :
+    vAnchor === 'bottom' ? styles.expandedVerticalBottom :
+    styles.expandedVerticalCenter,
+  ].join(' ');
 
   return (
-    <div ref={wrapperRef} className={tileClass} style={{ position: 'relative' }}>
+    <div ref={wrapperRef} className={tileClass} style={{ position: 'relative', zIndex: isExpanded ? 1000 : undefined }}>
       <motion.div
         layout
         className={`${styles.card} ${isExpanded ? `${styles.expandedOverlayBase} ${anchorClass}` : styles.cardNormal} ${isCurrentlyPlaying ? styles.active : ''}`}
         initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        whileHover={!isExpanded ? { y: -4 } : undefined}
+        whileTap={!isExpanded ? { scale: 0.97 } : undefined}
         transition={{
           delay: isExpanded ? 0 : (index % 20) * 0.02,
           type: 'tween', duration: 0.25, ease: 'easeOut',
@@ -174,9 +182,11 @@ export default function TrackCard({ track, index, allTracks, onDownload, isExpan
                   </button>
                 )}
 
-                <button className={`${styles.actionPill} ${styles.actionSecondary}`} onClick={handleQueue}>
-                  <MdQueueMusic size={24} /> ADD TO QUEUE
-                </button>
+                {status === 'done' && (
+                  <button className={`${styles.actionPill} ${styles.actionSecondary}`} onClick={handleQueue}>
+                    <MdQueueMusic size={24} /> ADD TO QUEUE
+                  </button>
+                )}
                 <button className={`${styles.actionPill} ${styles.actionSecondary}`} onClick={(e) => { e.stopPropagation(); if (onToggleExpand) onToggleExpand(null); }}>
                   <MdClose size={24} /> CLOSE
                 </button>

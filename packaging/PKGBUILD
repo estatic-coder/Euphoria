@@ -1,0 +1,54 @@
+pkgname=euphoria
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Spotify Playlist to Offline Audio Library (Nothing OS Desktop App)"
+arch=('x86_64')
+license=('MIT')
+depends=('electron43' 'nodejs' 'mongodb')
+optdepends=('ffmpeg: system fallback for audio transcoding')
+options=('!strip' '!debug')
+
+package() {
+  local src_root="${EUPHORIA_SRC_ROOT:-$startdir/..}"
+  local app_dest="$pkgdir/usr/lib/euphoria"
+
+  install -dm755 "$app_dest/frontend" "$app_dest/backend" "$pkgdir/usr/bin" "$pkgdir/usr/share/applications"
+
+  cp -r --preserve=mode,links,timestamps "$src_root/package.json" "$app_dest/package.json"
+  cp -r --preserve=mode,links,timestamps "$src_root/euphoria-app" "$app_dest/euphoria-app"
+  cp -r --preserve=mode,links,timestamps "$src_root/electron" "$app_dest/electron"
+  cp -r --preserve=mode,links,timestamps "$src_root/frontend/dist" "$app_dest/frontend/dist"
+  cp -r --preserve=mode,links,timestamps "$src_root/backend/package.json" "$app_dest/backend/package.json"
+  cp -r --preserve=mode,links,timestamps "$src_root/backend/server.js" "$app_dest/backend/server.js"
+  cp -r --preserve=mode,links,timestamps "$src_root/backend/src" "$app_dest/backend/src"
+  cp -r --preserve=mode,links,timestamps "$src_root/backend/node_modules" "$app_dest/backend/node_modules"
+  chmod 755 "$app_dest/euphoria-app"
+
+  cat > "$pkgdir/usr/bin/euphoria" <<'EOF'
+#!/usr/bin/env bash
+exec /usr/lib/euphoria/euphoria-app "$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/euphoria"
+
+  for size in 16 32 48 64 128 256 512; do
+    install -Dm644 "$src_root/electron/assets/icons/${size}x${size}.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/euphoria.png"
+  done
+  install -Dm644 "$src_root/electron/assets/icon.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/euphoria.svg"
+
+  cat > "$pkgdir/usr/share/applications/euphoria.desktop" <<'EOF'
+[Desktop Entry]
+Name=Euphoria
+GenericName=Music Player & Playlist Downloader
+Comment=Spotify Playlist to Offline Audio Library
+Exec=/usr/bin/euphoria %U
+Icon=euphoria
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Music;Player;
+Keywords=music;spotify;playlist;mp3;audio;player;
+StartupWMClass=Euphoria
+StartupNotify=true
+EOF
+}

@@ -9,19 +9,22 @@ import { useNavigate } from 'react-router-dom';
 
 export default function Library() {
   const [playlists, setPlaylists] = useState([]);
+  const [uniqueCount, setUniqueCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [animClass, setAnimClass] = useState(''); // 'next' or 'prev'
   const timeoutRef = useRef(null);
   const navigate = useNavigate();
 
+  const isSlidable = uniqueCount > 1;
+
   useEffect(() => {
     api.get('/library').then((res) => {
       let list = res.data || [];
-      // Assign stable unique keys right at the start
-      list = list.map(pl => ({ ...pl, domKey: pl._id }));
+      setUniqueCount(list.length);
+      list = list.map((pl) => ({ ...pl, domKey: pl._id }));
 
-      // Ensure we have at least 5 items for the structural 3D carousel effect
-      if (list.length > 0 && list.length < 5) {
+      // Only pad for the 3D carousel when there are multiple playlists to slide between
+      if (list.length > 1 && list.length < 5) {
         const padded = [...list];
         let dupIndex = 0;
         while (padded.length < 5) {
@@ -34,22 +37,24 @@ export default function Library() {
       }
       setPlaylists(list);
     }).finally(() => setLoading(false));
+
+    return () => clearTimeout(timeoutRef.current);
   }, []);
 
   const handleNext = () => {
-    if (animClass) return; // prevent spamming while animating
-    setPlaylists(prev => {
+    if (!isSlidable || animClass) return;
+    setPlaylists((prev) => {
       if (prev.length <= 1) return prev;
       return [...prev.slice(1), prev[0]];
     });
     setAnimClass(styles.next);
     clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setAnimClass(''), 600); // reduced from 1000 for snappier feel
+    timeoutRef.current = setTimeout(() => setAnimClass(''), 600);
   };
 
   const handlePrev = () => {
-    if (animClass) return; // prevent spamming while animating
-    setPlaylists(prev => {
+    if (!isSlidable || animClass) return;
+    setPlaylists((prev) => {
       if (prev.length <= 1) return prev;
       return [prev[prev.length - 1], ...prev.slice(0, prev.length - 1)];
     });
@@ -59,13 +64,14 @@ export default function Library() {
   };
 
   useEffect(() => {
+    if (!isSlidable) return;
     const handleKeyDown = (e) => {
       if (e.key === 'ArrowRight') handleNext();
       if (e.key === 'ArrowLeft') handlePrev();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [animClass, playlists]); // Re-bind when state changes to avoid stale closures if needed, though handleNext use latest state
+  }, [isSlidable, animClass, playlists]);
 
   if (loading) {
     return (
@@ -87,6 +93,46 @@ export default function Library() {
     );
   }
 
+  // Single playlist: clean static showcase centered in the viewport, not slidable
+  if (!isSlidable) {
+    const pl = playlists[0];
+    return (
+      <div className={styles.page}>
+        <motion.div
+          className={styles.heading}
+          initial={{ opacity: 0, y: -16 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <DotText text="ARCHIVE" {...DOT_PRESETS.heading} />
+        </motion.div>
+
+        <div className={styles.singleShowcase}>
+          <div className={styles.singleInfo}>
+            <div className={styles.title}>PLAYLIST COLLECTION</div>
+            <div className={styles.topic}>{pl.name}</div>
+            <div className={styles.des}>
+              A curated collection of parsed audio data. <br />
+              Currently hosting {pl.trackCount} {pl.trackCount === 1 ? 'track' : 'tracks'}.
+            </div>
+            <button
+              className={styles.seeMore}
+              onClick={() => navigate(`/playlist/${pl._id}`)}
+            >
+              ENTER COLLECTION &#8599;
+            </button>
+          </div>
+          <div className={styles.singleCoverWrap}>
+            <img
+              src={pl.coverArt || '/placeholder.png'}
+              alt={pl.name}
+              className={styles.singleCover}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <motion.div
@@ -100,11 +146,10 @@ export default function Library() {
       <div className={`${styles.carousel} ${animClass}`}>
         <div className={styles.list}>
           {playlists.map((pl) => (
-            // Stable keys ensure DOM elements move rather than unmount
             <div key={pl.domKey} className={styles.item}>
-              <img 
-                src={pl.coverArt || '/placeholder.png'} 
-                alt={pl.name} 
+              <img
+                src={pl.coverArt || '/placeholder.png'}
+                alt={pl.name}
               />
               <div className={styles.introduce}>
                 <div className={styles.title}>PLAYLIST COLLECTION</div>
@@ -113,7 +158,7 @@ export default function Library() {
                   A curated collection of parsed audio data. <br />
                   Currently hosting {pl.trackCount} {pl.trackCount === 1 ? 'track' : 'tracks'}.
                 </div>
-                <button 
+                <button
                   className={styles.seeMore}
                   onClick={() => navigate(`/playlist/${pl._id}`)}
                 >
